@@ -1,3 +1,8 @@
 # KIS 종목정보 파일. cp949 고정폭이라 줄바꿈·인코딩 변환이 일어나면 파싱이 깨진다.
 *.mst binary
 *.mst.zip binary
+
+# 리눅스 컨테이너 안에서 실행하는 스크립트. Windows(core.autocrlf=true)에서 CRLF로 체크아웃되면
+# 이미지 빌드의 ./gradlew 가 "/bin/sh^M: not found"로 실패한다 (ADR-0019).
+gradlew text eol=lf
+*.sh text eol=lf

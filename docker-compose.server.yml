@@ -1,0 +1,42 @@
+# 단일 VM(ARM 1코어 · 8GB급)에 전체를 띄울 때 덧씌우는 설정.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.app.yml -f docker-compose.server.yml up -d
+#
+# - 외부에는 frontend(80)만 연다. MySQL · Kafka · Valkey · gateway는 컨테이너 네트워크 안에서만 닿는다.
+# - JVM 5개가 호스트 메모리의 75%씩 잡지 않게 상한을 건다 (ADR-0025의 MaxRAMPercentage는 컨테이너 한도 기준).
+# - 1코어라 동시 기동이 느리다. 헬스체크 대기 시간을 늘린다.
+# - Cognito 전이라 공개 배포가 아니다 (CLAUDE.md §62.4). 보안 그룹은 팀 IP로만 연다.
+#
+# `ports: !reset []` 은 Docker Compose v2.24 이상이 필요하다.
+
+x-jvm: &jvm
+  mem_limit: 768m
+  environment:
+    JAVA_OPTS: "-Xmx384m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+  healthcheck:
+    start_period: 240s
+    retries: 30
+
+services:
+  mysql:
+    ports: !reset []
+    mem_limit: 1g
+  kafka:
+    ports: !reset []
+    mem_limit: 1536m
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx768m"
+  valkey:
+    ports: !reset []
+    mem_limit: 256m
+
+  gateway-service:
+    <<: *jvm
+    ports: !reset []
+  market-service: *jvm
+  market-ingest: *jvm
+  trading-service: *jvm
+  user-service: *jvm
+
+  frontend:
+    ports: !override ["${FRONTEND_PORT:-80}:80"]

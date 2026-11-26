@@ -39,12 +39,11 @@ services:
       retries: 12
       start_period: 30s
 
+  # 조회 앱: REST · 브라우저 WebSocket. KIS · Kafka에 붙지 않는다 (ADR-0022).
   market-service:
     image: wts/market-service:${WTS_IMAGE_TAG:-local}
     depends_on:
       mysql:
-        condition: service_healthy
-      kafka:
         condition: service_healthy
       valkey:
         condition: service_healthy
@@ -55,15 +54,43 @@ services:
       MYSQL_MARKET_DATABASE: ${MYSQL_MARKET_DATABASE:-wts_market}
       MYSQL_USER: ${MYSQL_USER:-wts}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wts}
+      VALKEY_HOST: valkey
+      VALKEY_PORT: 6379
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  # 수집 앱: KIS · 모의 시세 · 종목 마스터 · 1분봉. 반드시 한 대만 띄운다 (ADR-0022, ADR-0023).
+  market-ingest:
+    image: wts/market-ingest:${WTS_IMAGE_TAG:-local}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    environment:
+      MARKET_INGEST_PORT: 8084
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_MARKET_DATABASE: ${MYSQL_MARKET_DATABASE:-wts_market}
+      MYSQL_USER: ${MYSQL_USER:-wts}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wts}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       VALKEY_HOST: valkey
       VALKEY_PORT: 6379
       MARKET_PROVIDER: ${MARKET_PROVIDER:-mock}
+      MARKET_PINNED_SYMBOLS: ${MARKET_PINNED_SYMBOLS:-005930,000660,035420,035720,005380}
+      MARKET_SYNTHETIC_MAX_SYMBOLS: ${MARKET_SYNTHETIC_MAX_SYMBOLS:-100}
       KIS_ENVIRONMENT: ${KIS_ENVIRONMENT:-vts}
       KIS_APP_KEY: ${KIS_APP_KEY:-}
       KIS_APP_SECRET: ${KIS_APP_SECRET:-}
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8084/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 12
